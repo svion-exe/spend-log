@@ -6,13 +6,13 @@ It works with no internet after the first open. Your entries are stored on your 
 ## What the app does
 
 - **Four tabs** at the bottom: Today, Log, Insights, More. A floating **+** button opens the Add expense form as a sheet.
-- **Today:** budget meter, streak, quick add, and today's entries. "Where it went" is folded away until you tap it.
+- **Today:** "Left for today" is the big number at the top, with the day outlook bar under it. Below is a compact "This month" block (total, budget meter, pace). The streak and what others owe you sit in small chips; tap the balance chip to open it. Then quick add and today's entries. "Where it went" is folded away until you tap it.
 - **Quick add** with smart suggestions: items you usually buy around this time of day come first. Tap one and the amount field opens with the number pad. Amounts are never prefilled, since food court prices change.
 - **Opens straight to the form** at your usual lunch or dinner time.
 - **Catch-ups:** a banner if lunch (after 3:30 pm) or dinner (after 10:30 pm) is not logged today, and if yesterday's lunch or dinner was missed. Each has Add and Skip.
 - **Repeat yesterday:** adds yesterday's entries to today in one tap, with Undo.
 - **Under-budget streak:** counts days you logged and stayed within your budget spread evenly over the month.
-- **Compact log:** tap an entry to edit, swipe left to delete. Only the last 7 days are open; older days are folded.
+- **Compact log:** each day is its own card with the day's total. Entries show the time of day they were added. Tap an entry to edit, swipe left to delete. Only the last 7 days are open; older days are folded.
 - **Home-screen shortcuts:** long-press the installed icon for Add lunch, Add dinner, Add expense. You may need to remove the icon and install again once for these to appear.
 - **Monthly repeats**, **backup**, **theme** and the item list are in collapsible sections under More. Spending per group is shown under "Where it went".
 - **Shared items by number of people:** your part is the bill divided by that number. The balance with others is tracked under More.
@@ -22,7 +22,7 @@ It works with no internet after the first open. Your entries are stored on your 
 - **Drag to close:** the add form is a bottom sheet with a grab handle. Pull it down to dismiss, or tap outside, press Close, or Escape. Pulling down slowly a short way snaps it back.
 - **Price reference:** when you pick an item, the form shows what you paid last time and your usual range. The amount is still left empty for you to type.
 - **Typo guard:** if an amount is about 3 times more or less than your usual for that item, the form shows a hint and asks you to tap again to confirm.
-- **Last 6 months:** in Insights, monthly totals side by side.
+- **Last 6 months:** in Insights, monthly totals side by side. Older months with no data are left out.
 - **Colour themes:** under More, Appearance. Original (the default look), Ocean, Sunset and Plum, each with its own light and dark version. Light or dark is chosen separately.
 - **Month at a glance:** a calendar in Insights. Each day is tinted by how it compares with your daily allowance. Tap a day with entries to jump to it in the Log, or an empty day to add an entry for that date.
 - **Day outlook:** under "Left for today" a bar shows what you have spent (solid) and what is still to come today at your usual lunch and dinner prices (striped), with a marker at today's allowance. Below it a line says whether those meals fit and what tomorrow's allowance would be. Meals you have logged or skipped are not counted.
@@ -30,7 +30,7 @@ It works with no internet after the first open. Your entries are stored on your 
 - **What your meals cost:** in Insights, your average lunch and dinner price, the cheapest and dearest weekday, and the time of day you paid least. It appears once you have 6 logged meals of a kind.
 - **Fix amount:** after adding an entry, a button on the confirmation lets you correct it at once.
 - **Insights:** spending by day, comparison with last month, biggest items.
-- **Search all months:** in the Log, tick "Search all months" to find an entry in any month, such as when you last bought oats. Results show how many entries, in how many months, and the total.
+- **Search all months:** in the Log, start typing in the search box and "Search all months" appears. Tick it to find an entry in any month, such as when you last bought oats. Results show how many entries, in how many months, and the total.
 - **Search and group filter**, plus **plain text and CSV downloads** in the Log tab.
 
 ## What is in this folder

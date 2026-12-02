@@ -273,8 +273,6 @@ details.fold.earlier{border-top:1px solid var(--line);margin-top:12px}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
 .toastwrap{z-index:60;padding-bottom:calc(var(--navh) + 12px + env(safe-area-inset-bottom,0px))}
-.todayline{margin:0;font-size:clamp(15px,4.4vw,18px);font-weight:700;font-family:var(--font-num);font-variant-numeric:tabular-nums}
-.todayline.over{color:var(--bad)}
 .gbar i.dim{opacity:.55}
 /* month calendar */
 .calhead,.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -318,6 +316,24 @@ details.fold.earlier{border-top:1px solid var(--line);margin-top:12px}
 .obar .s3{background:var(--bad)}
 .obar .s4{background:var(--bad-soft);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--bad) 70%,transparent) 0 4px,transparent 4px 8px)}
 .obar .mark{width:2px;background:var(--fg);left:min(var(--mark,0%),calc(100% - 2px))}
+/* v17: Today hierarchy, day cards, chips */
+.summary{gap:14px}
+#todayBlock{display:grid;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+#todayBlock .eyebrow,.monthblock .eyebrow{margin:0}
+.herorow{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.hero{font:600 48px/1.05 var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.hero.over{color:var(--bad)}
+.obar{height:14px;border-radius:7px}
+.monthblock{display:grid;gap:8px}
+.mbig{font:500 26px/1 var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.chiprow{display:flex;flex-wrap:wrap;gap:8px}
+.stat{display:inline-flex;align-items:center;font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:999px;background:var(--surface-2);color:var(--fg);border:0;margin:0}
+button.stat{cursor:pointer;min-height:36px}
+button.stat:active{filter:brightness(.95)}
+.quick .btn{justify-self:start}
+.day{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 14px 4px;margin-top:10px}
+.dayhead{padding:6px 0 4px}
+.row .tm{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -337,20 +353,27 @@ details.fold.earlier{border-top:1px solid var(--line);margin-top:12px}
       <div class="notice" id="notice" role="status" hidden></div>
       <div class="nudge" id="nudge" role="status" hidden></div>
 
-      <section class="card summary" aria-labelledby="sumH">
-        <h2 id="sumH" class="eyebrow">Your spending this month</h2>
-        <div class="bigrow">
-          <div class="big" id="bigNum">&#8377;0</div>
-          <div class="of" id="ofBudget"></div>
+      <section class="card summary" aria-label="Spending summary">
+        <div id="todayBlock" hidden>
+          <h2 id="todayLabel" class="eyebrow">Left for today</h2>
+          <div class="herorow"><div class="hero" id="todayNum"></div><div class="of" id="todayOf"></div></div>
+          <div class="obar" id="obar" aria-hidden="true" hidden><span class="s1"></span><span class="s2"></span><span class="s3"></span><span class="s4"></span><i class="mark"></i></div>
+          <p class="small" id="outlookLine" hidden></p>
         </div>
-        <div class="meter" id="meter" role="img" aria-label="Budget used"><div class="fill" id="fill"></div><div class="tick" id="tick" hidden></div></div>
-        <div class="statusrow"><span class="pill" id="statusPill"></span><span class="small muted" id="perDay"></span></div>
-        <p class="todayline" id="todayLine" hidden></p>
-        <div class="obar" id="obar" aria-hidden="true" hidden><span class="s1"></span><span class="s2"></span><span class="s3"></span><span class="s4"></span><i class="mark"></i></div>
-        <p class="small" id="outlookLine" hidden></p>
-        <p class="small muted" id="forecastLine" hidden></p>
-        <p class="small" id="streakLine" hidden></p>
-        <button class="link balink" id="balLink" type="button" hidden></button>
+        <div class="monthblock">
+          <h2 class="eyebrow">This month</h2>
+          <div class="bigrow">
+            <div class="mbig" id="bigNum">&#8377;0</div>
+            <div class="of" id="ofBudget"></div>
+          </div>
+          <div class="meter" id="meter" role="img" aria-label="Budget used"><div class="fill" id="fill"></div><div class="tick" id="tick" hidden></div></div>
+          <div class="statusrow"><span class="pill" id="statusPill"></span><span class="small muted" id="perDay"></span></div>
+          <p class="small muted" id="forecastLine" hidden></p>
+        </div>
+        <div class="chiprow" id="chipRow" hidden>
+          <span class="stat" id="streakLine" hidden></span>
+          <button class="stat" id="balLink" type="button" hidden></button>
+        </div>
         <details class="fold">
           <summary>Where it went</summary>
           <div class="fold-body">
@@ -374,7 +397,6 @@ details.fold.earlier{border-top:1px solid var(--line);margin-top:12px}
           <div class="chips" id="quickChips"></div>
         </div>
         <button class="btn ghost sm" id="repYBtn" type="button" hidden></button>
-        <p class="hint" style="margin:0">Tap an item, type the amount, done. The number pad opens for you.</p>
       </section>
 
       <section class="card" aria-labelledby="todayH">
@@ -1203,13 +1225,16 @@ function renderSummary(){
   var tick=$('tick');
   if(info.tick!=null&&budget>0){tick.hidden=false;tick.style.left=(info.tick*100)+'%';}else tick.hidden=true;
   var pill=$('statusPill');pill.className='pill '+info.kind;pill.textContent=info.text;
-  $('perDay').textContent=(info.perDay!=null&&st.total<budget)?rupee(info.perDay)+' a day left to spend, '+info.daysLeft+' days to go including today':'';
-  var ta=(key===monthKey(todayISO()))?todayAllowance(budget,entries,todayISO()):null,tl=$('todayLine');
+  $('perDay').textContent=(info.perDay!=null&&st.total<budget)?rupee(info.perDay)+' a day left · '+info.daysLeft+(info.daysLeft===1?' day':' days')+' to go':'';
+  var ta=(key===monthKey(todayISO()))?todayAllowance(budget,entries,todayISO()):null,tb=$('todayBlock');
   if(ta){
-    tl.hidden=false;
-    tl.className='todayline'+(ta.left<0?' over':'');
-    tl.textContent=ta.left>=0?'Left for today: '+rupee(ta.left)+' of '+rupee(ta.allowance):'Over today\'s allowance by '+rupee(-ta.left);
-  }else tl.hidden=true;
+    var over=ta.left<0;
+    tb.hidden=false;
+    $('todayLabel').textContent=over?'Over today\'s allowance':'Left for today';
+    $('todayNum').textContent=rupee(over?-ta.left:ta.left);
+    $('todayNum').className='hero'+(over?' over':'');
+    $('todayOf').textContent=over?'on top of your '+rupee(ta.allowance)+' allowance':'of '+rupee(ta.allowance);
+  }else tb.hidden=true;
   var ob=$('obar'),ol=$('outlookLine');
   if(ta){
     var todayS=todayISO(),allE=allEntries(),expected=[];
@@ -1247,6 +1272,13 @@ function renderSummary(){
   $('avgLine').textContent=st.days>0?'Average '+rupee(round2(st.total/st.days))+' on the '+st.days+(st.days===1?' day':' days')+' you logged.':'';
   $('roommateLine').textContent=st.roommate>0?"Others' share on shared items: "+rupee(st.roommate)+'. It is not counted above.':'';
 }
+function timeOf(e){
+  if(typeof e.t!=='number'||!(e.t>1e12))return '';
+  var d=new Date(e.t);
+  if(isoOf(d)!==e.date)return '';
+  var hh=d.getHours();
+  return ((hh%12)||12)+':'+pad2(d.getMinutes())+' '+(hh<12?'am':'pm');
+}
 var swipedAt=0;
 function attachSwipe(btn,e){
   var sx=0,sy=0,dx=0,dragging=false,decided=false;
@@ -1283,7 +1315,7 @@ function rowEl(e){
   var meta=[e.note,shared?'Paid '+rupee(e.amount)+(e.paidBy==='roommate'?' by someone else':'')+', split between '+peopleOf(e)+' people':''].filter(Boolean).join(' · ');
   var btn=h('button',{type:'button',class:'row','aria-label':'Edit '+e.name+', '+rupee(m)+', '+dayLabel(e.date),
     onclick:function(){if(Date.now()-swipedAt<450)return;startEdit(e);}},
-    h('span',{class:'what'},h('span',{class:'name',text:e.name}),meta?h('span',{class:'meta',text:meta}):null),
+    h('span',{class:'what'},h('span',{class:'name'},e.name,timeOf(e)?h('span',{class:'tm',text:timeOf(e)}):null),meta?h('span',{class:'meta',text:meta}):null),
     h('span',{class:'amt',text:rupee(m)}));
   attachSwipe(btn,e);
   return h('div',{class:'swipe'},h('span',{class:'swipebg','aria-hidden':'true',text:'Delete'}),btn);
@@ -1314,6 +1346,7 @@ function syncFilters(all,anyHistory){
   $('filters').hidden=!on;
   $('logHint').hidden=!on;
   $('allMonths').checked=state.allMonths;
+  $('allMonths').closest('label').hidden=!(state.q||state.gf||state.allMonths);
 }
 function renderLog(){
   var box=$('dayList'),month=entriesOf(state.view),everything=allEntries();
@@ -1404,7 +1437,7 @@ function itemRow(it){
   );
 }
 function renderAll(){
-  renderNotice();renderNudge();renderTop();renderSummary();renderStreak();renderBalance();renderQuick();renderToday();
+  renderNotice();renderNudge();renderTop();renderSummary();renderStreak();renderBalance();syncChips();renderQuick();renderToday();
   renderLog();renderChips();renderForm();
   if(state.screen==='insights')renderInsights();
   if(state.tab==='text')renderText();
@@ -1572,7 +1605,7 @@ function renderBalance(){
       h('span',null,dayLabel(x.date)+' · '+(x.dir==='got'?'They paid me ':'I paid them ')+rupee(x.amount)),
       h('button',{type:'button',class:'link danger','aria-label':'Delete payment of '+rupee(x.amount)+' on '+dayLabel(x.date),onclick:function(){removeSettlement(x);}},'Delete')));
   });
-  $('balLink').textContent='Balance with others: '+n.textContent+' \u203A';
+  $('balLink').textContent=n.textContent+' \u203A';
 }
 function addSettlement(dir){
   var amt=parseAmount($('setAmt').value),err=$('setErr');
@@ -1671,14 +1704,15 @@ function renderToday(){
   if(!list.length){box.append(h('p',{class:'hint',text:'Nothing logged today yet. Tap + to add an expense.'}));return;}
   list.forEach(function(e){box.append(rowEl(e));});
 }
+function syncChips(){$('chipRow').hidden=$('streakLine').hidden&&$('balLink').hidden;}
 function renderStreak(){
   var el=$('streakLine'),note=$('streakNote'),budget=state.settings.budget;
   var info=streakInfo(allEntries().filter(function(e){return typeof e.amount==='number';}),budget,todayISO());
   if(!info||(info.current===0&&info.best===0)){el.hidden=true;note.textContent='';return;}
   el.hidden=false;
   el.textContent=info.current>0
-    ?'Under-budget streak: '+info.current+(info.current===1?' day':' days')+(info.best>info.current?' · Best: '+info.best:'')
-    :'Your streak restarts with your next day under budget. Best: '+info.best+(info.best===1?' day.':' days.');
+    ?info.current+'-day streak under budget'+(info.best>info.current?' · best '+info.best:'')
+    :'No streak yet · best '+info.best;
   note.textContent='A day counts when you log it and spend no more than your budget spread evenly over that month (about '+rupee(Math.round(budget/daysIn(monthKey(todayISO()))))+' a day now).';
 }
 
@@ -1844,6 +1878,7 @@ function trendCard(key){
     rows.push({k:k,t:t});
   }
   if(has<2)return null;
+  while(rows.length>2&&rows[0].t===0)rows.shift();
   var ul=h('ul',{class:'groups'});
   rows.forEach(function(r){
     var bar=h('i',{class:r.k===key?null:'dim'});bar.style.width=(mx>0?r.t/mx*100:0)+'%';
