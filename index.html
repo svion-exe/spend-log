@@ -334,6 +334,7 @@ button.stat:active{filter:brightness(.95)}
 .day{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 14px 4px;margin-top:10px}
 .dayhead{padding:6px 0 4px}
 .row .tm{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px;white-space:nowrap}
+.impdot{color:var(--warn,#b45309);font-size:12px;font-weight:600;margin-left:8px}
 </style>
 </head>
 <body>
@@ -563,6 +564,10 @@ button.stat:active{filter:brightness(.95)}
         <label for="note">Note (optional)</label>
         <input id="note" type="text" maxlength="80" autocomplete="off" placeholder="e.g. 3 packs">
       </div>
+      <div class="field">
+        <label class="check" for="impChk"><input type="checkbox" id="impChk"> Not planned (impulse buy)</label>
+        <p class="hint" style="margin:4px 0 0">Tag spends you did not plan, so Insights can show what they add up to.</p>
+      </div>
       <p class="err" id="formError" role="alert"></p>
       <div class="actions">
         <button class="btn" id="submitBtn" type="submit">Add expense</button>
@@ -727,6 +732,12 @@ function dailyTotals(entries,key){
   for(i=0;i<dim;i++)out.push(0);
   entries.forEach(function(e){var d=Number(e.date.slice(8,10));if(d>=1&&d<=dim)out[d-1]=round2(out[d-1]+mine(e));});
   return out;
+}
+function impulseStats(entries){
+  var c=0,t=0,tot=0,by={};
+  entries.forEach(function(e){var m=mine(e);tot+=m;if(e.imp===true){c++;t+=m;by[e.name]=(by[e.name]||0)+m;}});
+  var top=null;Object.keys(by).forEach(function(k){if(!top||by[k]>top.total)top={name:k,total:round2(by[k])};});
+  return {count:c,total:round2(t),share:tot>0?Math.round(t/tot*100):0,top:top};
 }
 function topItems(entries,n){
   var by={};
@@ -893,6 +904,7 @@ function cleanEntry(e,key){
   if(typeof e.people==='number'&&e.people>=1&&e.people<=20)o.people=Math.round(e.people);
   o.paidBy=e.paidBy==='roommate'?'roommate':'me';
   o.note=typeof e.note==='string'?e.note.slice(0,200):'';
+  if(e.imp===true)o.imp=true;
   return o;
 }
 function inspectBackup(p){
@@ -1315,7 +1327,7 @@ function rowEl(e){
   var meta=[e.note,shared?'Paid '+rupee(e.amount)+(e.paidBy==='roommate'?' by someone else':'')+', split between '+peopleOf(e)+' people':''].filter(Boolean).join(' · ');
   var btn=h('button',{type:'button',class:'row','aria-label':'Edit '+e.name+', '+rupee(m)+', '+dayLabel(e.date),
     onclick:function(){if(Date.now()-swipedAt<450)return;startEdit(e);}},
-    h('span',{class:'what'},h('span',{class:'name'},e.name,timeOf(e)?h('span',{class:'tm',text:timeOf(e)}):null),meta?h('span',{class:'meta',text:meta}):null),
+    h('span',{class:'what'},h('span',{class:'name'},e.name,e.imp===true?h('span',{class:'impdot',title:'Not planned','aria-label':'Not planned',text:'\u2022 unplanned'}):null,timeOf(e)?h('span',{class:'tm',text:timeOf(e)}):null),meta?h('span',{class:'meta',text:meta}):null),
     h('span',{class:'amt',text:rupee(m)}));
   attachSwipe(btn,e);
   return h('div',{class:'swipe'},h('span',{class:'swipebg','aria-hidden':'true',text:'Delete'}),btn);
@@ -1523,7 +1535,7 @@ function updatePreview(){
 function resetForm(){
   state.editing=null;state.sel=null;
   $('otherWrap').hidden=true;$('otherName').value='';$('amount').value='';$('note').value='';
-  $('sharedChk').checked=false;$('peopleInput').value='2';$('paidBy').value='me';syncShareUI();
+  $('sharedChk').checked=false;$('impChk').checked=false;$('peopleInput').value='2';$('paidBy').value='me';syncShareUI();
   $('formError').textContent='';$('formTitle').textContent='Add an expense';$('deleteEntry').hidden=true;
   renderChips();renderForm();updatePreview();
 }
@@ -1535,7 +1547,7 @@ function startEdit(e){
   $('otherWrap').hidden=!!known;$('otherName').value=known?'':e.name;
   $('amount').value=String(e.amount);$('date').value=e.date;$('note').value=e.note||'';
   var shared=peopleOf(e)>1;
-  $('sharedChk').checked=shared;$('peopleInput').value=String(shared?peopleOf(e):2);$('paidBy').value=e.paidBy==='roommate'?'roommate':'me';syncShareUI();
+  $('sharedChk').checked=shared;$('impChk').checked=e.imp===true;$('peopleInput').value=String(shared?peopleOf(e):2);$('paidBy').value=e.paidBy==='roommate'?'roommate':'me';syncShareUI();
   $('formTitle').textContent='Edit expense';$('formError').textContent='';$('deleteEntry').hidden=false;
   renderForm();updatePreview();
   openSheet({editing:true});
@@ -1563,6 +1575,7 @@ function submitForm(ev){
   var old=state.editing;
   var paidBy=(shared&&$('paidBy').value==='roommate')?'roommate':'me';
   var entry={id:old?old.id:newId(),t:old?old.t:Date.now(),date:date,item:itemId,name:name,group:group,amount:amount,share:share,people:people,paidBy:paidBy,note:$('note').value.trim().slice(0,80)};
+  if($('impChk').checked)entry.imp=true;
   if(!old||old.amount!==amount){
     var ck=amountCheck(allEntries().filter(function(e){return !old||e.id!==old.id;}),itemId,amount),sk='s|'+itemId+'|'+amount;
     if(ck&&state.sanityKey!==sk){state.sanityKey=sk;err.textContent='That is far from your usual '+rupee(ck.median)+'. Tap the button again if '+rupee(amount)+' is right.';return;}
@@ -1910,6 +1923,16 @@ function mealCard(){
   return h('div',{class:'card cmp'},h('h3',{text:'What your meals cost'}),blocks,
     h('p',{class:'small muted',text:'Based on all your logs. The time is when you logged the meal, so it is only a rough guide.'}));
 }
+function impulseCard(key,entries,prev){
+  var s=impulseStats(entries);
+  if(!s.count)return h('div',{class:'card cmp'},h('h3',{text:'Unplanned spending'}),
+    h('p',{class:'small muted',text:'Nothing tagged this month. When you buy something you had not planned, tick "Not planned" in the form. It takes one tap and shows here what those buys add up to.'}));
+  var p=impulseStats(prev),bits=[];
+  bits.push(h('p',null,h('strong',{text:rupee(s.total)}),' on '+s.count+(s.count===1?' unplanned buy':' unplanned buys')+', '+s.share+'% of your spending.'));
+  if(s.top&&s.count>1)bits.push(h('p',{class:'small muted',text:'Most went on '+s.top.name+' ('+rupee(s.top.total)+').'}));
+  if(p.count){var d=round2(s.total-p.total);bits.push(h('p',{class:'small muted',text:(d>0?rupee(d)+' more':d<0?rupee(-d)+' less':'The same')+' than all of '+MONTHS[Number(shiftMonth(key,-1).slice(5,7))-1]+' ('+rupee(p.total)+').'}));}
+  return h('div',{class:'card cmp'},h('h3',{text:'Unplanned spending'}),bits);
+}
 function renderInsights(){
   var box=$('insightView'),key=state.view,entries=entriesOf(key);
   box.replaceChildren();
@@ -1941,7 +1964,7 @@ function renderInsights(){
   var pill=null;
   if(delta!=null)pill=h('span',{class:'pill '+(delta>0?'warn':(delta<0?'good':'')),text:delta>0?rupee(delta)+' more than '+prevName:(delta<0?rupee(-delta)+' less than '+prevName:'Same as '+prevName)});
   var top=topItems(entries,5);
-  var mealC=mealCard(),trendC=trendCard(key),calC=calendarCard(key,entries);
+  var mealC=mealCard(),trendC=trendCard(key),calC=calendarCard(key,entries),impC=impulseCard(key,entries,prev);
   box.append(h('div',{class:'insight'},
     calC,
     h('div',{class:'card cmp'},
@@ -1956,6 +1979,7 @@ function renderInsights(){
       h('h3',{text:'Biggest items'}),
       h('ul',{class:'toplist'},top.map(function(t){return h('li',null,h('span',{text:t.name+(t.count>1?' x'+t.count:'')}),h('span',{class:'amt',text:rupee(t.total)}));})),
       h('p',{class:'small muted',text:'Highest day: '+dayLabel(key+'-'+pad2(hi+1))+', '+rupee(vals[hi])+'.'})),
+    impC,
     trendC,
     mealC
   ));
