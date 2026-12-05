@@ -335,6 +335,7 @@ button.stat:active{filter:brightness(.95)}
 .dayhead{padding:6px 0 4px}
 .row .tm{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px;white-space:nowrap}
 .impdot{color:var(--warn,#b45309);font-size:12px;font-weight:600;margin-left:8px}
+.workhint{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -402,6 +403,7 @@ button.stat:active{filter:brightness(.95)}
 
       <section class="card" aria-labelledby="todayH">
         <div class="dayhead"><h2 id="todayH" class="eyebrow">Today</h2><span class="amt" id="todayTotal"></span></div>
+        <p class="small muted" id="workLine" hidden style="margin:0 0 6px"></p>
         <div id="todayList"></div>
       </section>
     </section>
@@ -463,6 +465,17 @@ button.stat:active{filter:brightness(.95)}
               <div class="money"><span aria-hidden="true">&#8377;</span><input id="budgetInput" type="text" inputmode="numeric" autocomplete="off"></div>
               <p class="hint">Take-home pay minus what you save. Change it when your pay changes.</p>
             </div>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>Work-time price tags</summary>
+          <div class="fold-body">
+            <p class="hint">See what each spend costs in minutes of your working life. Enter your monthly take-home pay and the app shows, for example, that a lunch is about 40 minutes of work. Leave pay empty to switch this off.</p>
+            <div class="field"><label for="payInput">Monthly take-home pay</label>
+              <div class="money"><span aria-hidden="true">&#8377;</span><input id="payInput" type="text" inputmode="numeric" autocomplete="off" placeholder="Not set"></div></div>
+            <div class="field"><label for="hoursInput">Work hours a day</label><input id="hoursInput" type="text" inputmode="decimal" autocomplete="off"></div>
+            <div class="field"><label for="daysInput">Work days a month</label><input id="daysInput" type="text" inputmode="numeric" autocomplete="off"></div>
+            <p class="hint" id="rateNote"></p>
           </div>
         </details>
         <details class="fold">
@@ -559,6 +572,7 @@ button.stat:active{filter:brightness(.95)}
           <select id="paidBy"><option value="me">I paid</option><option value="roommate">Someone else paid</option></select>
         </div>
         <p class="hint" id="preview" aria-live="polite" style="margin:0"></p>
+        <p class="hint workhint" id="workHint" aria-live="polite" style="margin:0" hidden></p>
       </div>
       <div class="field">
         <label for="note">Note (optional)</label>
@@ -732,6 +746,19 @@ function dailyTotals(entries,key){
   for(i=0;i<dim;i++)out.push(0);
   entries.forEach(function(e){var d=Number(e.date.slice(8,10));if(d>=1&&d<=dim)out[d-1]=round2(out[d-1]+mine(e));});
   return out;
+}
+function workRate(st){
+  if(!st||!(st.pay>0))return 0;
+  var h=st.hours>0?st.hours:8,d=st.days>0?st.days:26;
+  return st.pay/(h*d*60);
+}
+function workText(amount,rate,hoursPerDay){
+  if(!(rate>0)||!(amount>0))return '';
+  var mins=Math.round(amount/rate),hd=(hoursPerDay>0?hoursPerDay:8)*60;
+  if(mins<1)return 'under a minute of work';
+  if(mins>=hd)return (Math.round(mins/hd*10)/10)+' work days';
+  if(mins>=60){var hh=Math.floor(mins/60),mm=mins%60;return hh+'h'+(mm?' '+mm+'m':'')+' of work';}
+  return mins+' min of work';
 }
 function impulseStats(entries){
   var c=0,t=0,tot=0,by={};
@@ -994,6 +1021,7 @@ function mergeDocs(cur,inc){
 
 var DEFAULTS={
   budget:10500,
+  pay:0,hours:8,days:26,
   groupBudgets:{},
   recurring:[],
   items:[
@@ -1080,6 +1108,9 @@ function normSettings(s){
   var out=JSON.parse(JSON.stringify(DEFAULTS));
   if(!s||typeof s!=='object')return out;
   if(typeof s.budget==='number'&&s.budget>=0)out.budget=s.budget;
+  if(typeof s.pay==='number'&&s.pay>=0&&s.pay<1e7)out.pay=s.pay;
+  if(typeof s.hours==='number'&&s.hours>=1&&s.hours<=16)out.hours=s.hours;
+  if(typeof s.days==='number'&&s.days>=1&&s.days<=31)out.days=Math.round(s.days);
   if(Array.isArray(s.items)){
     out.items=s.items.filter(function(i){return i&&i.id&&typeof i.name==='string';}).map(function(i){
       return {id:String(i.id),name:i.name,group:(typeof i.group==='string'&&i.group)?i.group:'Other',shared:!!i.shared,people:peopleFromItem(i)};
@@ -1324,7 +1355,7 @@ function attachSwipe(btn,e){
 }
 function rowEl(e){
   var m=mine(e),shared=m!==e.amount;
-  var meta=[e.note,shared?'Paid '+rupee(e.amount)+(e.paidBy==='roommate'?' by someone else':'')+', split between '+peopleOf(e)+' people':''].filter(Boolean).join(' · ');
+  var meta=[e.note,wt(m)?'\u2248 '+wt(m):'',shared?'Paid '+rupee(e.amount)+(e.paidBy==='roommate'?' by someone else':'')+', split between '+peopleOf(e)+' people':''].filter(Boolean).join(' · ');
   var btn=h('button',{type:'button',class:'row','aria-label':'Edit '+e.name+', '+rupee(m)+', '+dayLabel(e.date),
     onclick:function(){if(Date.now()-swipedAt<450)return;startEdit(e);}},
     h('span',{class:'what'},h('span',{class:'name'},e.name,e.imp===true?h('span',{class:'impdot',title:'Not planned','aria-label':'Not planned',text:'\u2022 unplanned'}):null,timeOf(e)?h('span',{class:'tm',text:timeOf(e)}):null),meta?h('span',{class:'meta',text:meta}):null),
@@ -1413,8 +1444,15 @@ function renderForm(){
   b.disabled=!state.ready;
   b.textContent=state.editing?'Save changes':'Add expense';
 }
+function rateNow(){return workRate(state.settings);}
+function wt(amount){return workText(amount,rateNow(),state.settings.hours);}
+function updateRateNote(){
+  var r=rateNow();
+  $('rateNote').textContent=r>0?'Your time is worth about '+rupee(Math.round(r*60))+' an hour, or '+rupee(Math.round(r*60*state.settings.hours))+' a day.':'';
+}
 function renderSettings(){
   $('budgetInput').value=String(state.settings.budget);
+  $('payInput').value=state.settings.pay>0?String(state.settings.pay):'';$('hoursInput').value=String(state.settings.hours);$('daysInput').value=String(state.settings.days);updateRateNote();
   updateBackupInfo();
   var box=$('itemRows');box.replaceChildren();
   state.settings.items.forEach(function(it){box.append(itemRow(it));});
@@ -1463,7 +1501,7 @@ function touchSettings(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(function(){
     state.dirty=false;
-    var payload={budget:state.settings.budget,items:JSON.parse(JSON.stringify(state.settings.items)),groupBudgets:JSON.parse(JSON.stringify(state.settings.groupBudgets)),recurring:JSON.parse(JSON.stringify(state.settings.recurring))};
+    var payload={budget:state.settings.budget,pay:state.settings.pay,hours:state.settings.hours,days:state.settings.days,items:JSON.parse(JSON.stringify(state.settings.items)),groupBudgets:JSON.parse(JSON.stringify(state.settings.groupBudgets)),recurring:JSON.parse(JSON.stringify(state.settings.recurring))};
     enqueue(function(){return store.set('settings',payload);});
   },500);
   renderSummary();renderQuick();
@@ -1523,8 +1561,15 @@ function updateAmountHint(){
   ph.hidden=false;
   ph.textContent='Last time: '+rupee(ps.last)+' ('+when+').'+(ps.lo!=null&&ps.hi>ps.lo?' Usually '+rupee(ps.lo)+' to '+rupee(ps.hi)+'.':'');
 }
+function updateWorkHint(){
+  var el=$('workHint');if(!el)return;
+  var amt=parseAmount($('amount').value),shared=$('sharedChk').checked;
+  var mine_=amt==null?null:(shared?round2(amt/clampPeople($('peopleInput').value)):amt);
+  var t=(mine_>0)?wt(mine_):'';
+  el.hidden=!t;el.textContent=t?'That is about '+t+' for you.':'';
+}
 function updatePreview(){
-  updateAmountHint();
+  updateAmountHint();updateWorkHint();
   var p=$('preview'),shared=$('sharedChk').checked,amt=parseAmount($('amount').value);
   if(!shared){p.textContent='';return;}
   if(amt==null){p.textContent='Enter the total bill to see your part. Count yourself as one of the people.';return;}
@@ -1713,7 +1758,9 @@ function renderToday(){
   var today=todayISO(),list=entriesOf(monthKey(today)).filter(function(e){return e.date===today;}).sort(sortEntries);
   var box=$('todayList');
   box.replaceChildren();
-  $('todayTotal').textContent=rupee(round2(list.reduce(function(t,e){return t+mine(e);},0)));
+  var tt=round2(list.reduce(function(t,e){return t+mine(e);},0));
+  $('todayTotal').textContent=rupee(tt);
+  var wl=$('workLine');wl.hidden=!(tt>0&&rateNow()>0);if(!wl.hidden)wl.textContent='Today\'s spending is about '+wt(tt)+'.';
   if(!list.length){box.append(h('p',{class:'hint',text:'Nothing logged today yet. Tap + to add an expense.'}));return;}
   list.forEach(function(e){box.append(rowEl(e));});
 }
@@ -1923,6 +1970,18 @@ function mealCard(){
   return h('div',{class:'card cmp'},h('h3',{text:'What your meals cost'}),blocks,
     h('p',{class:'small muted',text:'Based on all your logs. The time is when you logged the meal, so it is only a rough guide.'}));
 }
+function workCard(key,entries){
+  var r=rateNow();
+  if(!(r>0))return h('div',{class:'card cmp'},h('h3',{text:'Spending as work time'}),
+    h('p',{class:'small muted',text:'Add your monthly pay under More, Work-time price tags, to see every rupee as minutes of your working life.'}));
+  var st=monthStats(entries),hd=state.settings.hours*60,mins=st.total/r;
+  var days=Math.round(mins/hd*10)/10,pctM=Math.round(days/state.settings.days*100);
+  var top=topItems(entries,1)[0],bits=[];
+  bits.push(h('p',null,h('strong',{text:days+' work days'}),' of the '+state.settings.days+' you work in a month went into spending ('+pctM+'%). The rest of your working time is what you keep.'));
+  if(top)bits.push(h('p',{class:'small muted',text:'Biggest item: '+top.name+', '+wt(top.total)+' in all'+(top.count>1?', about '+wt(top.total/top.count)+' each time.':'.')}));
+  bits.push(h('p',{class:'small muted',text:'A '+rupee(100)+' treat costs you '+wt(100)+'.'}));
+  return h('div',{class:'card cmp'},h('h3',{text:'Spending as work time'}),bits);
+}
 function impulseCard(key,entries,prev){
   var s=impulseStats(entries);
   if(!s.count)return h('div',{class:'card cmp'},h('h3',{text:'Unplanned spending'}),
@@ -1964,7 +2023,7 @@ function renderInsights(){
   var pill=null;
   if(delta!=null)pill=h('span',{class:'pill '+(delta>0?'warn':(delta<0?'good':'')),text:delta>0?rupee(delta)+' more than '+prevName:(delta<0?rupee(-delta)+' less than '+prevName:'Same as '+prevName)});
   var top=topItems(entries,5);
-  var mealC=mealCard(),trendC=trendCard(key),calC=calendarCard(key,entries),impC=impulseCard(key,entries,prev);
+  var mealC=mealCard(),trendC=trendCard(key),calC=calendarCard(key,entries),impC=impulseCard(key,entries,prev),workC=workCard(key,entries);
   box.append(h('div',{class:'insight'},
     calC,
     h('div',{class:'card cmp'},
@@ -1979,6 +2038,7 @@ function renderInsights(){
       h('h3',{text:'Biggest items'}),
       h('ul',{class:'toplist'},top.map(function(t){return h('li',null,h('span',{text:t.name+(t.count>1?' x'+t.count:'')}),h('span',{class:'amt',text:rupee(t.total)}));})),
       h('p',{class:'small muted',text:'Highest day: '+dayLabel(key+'-'+pad2(hi+1))+', '+rupee(vals[hi])+'.'})),
+    workC,
     impC,
     trendC,
     mealC
@@ -2197,6 +2257,16 @@ $('budgetInput').addEventListener('input',function(ev){
   var n=parseFloat(String(ev.target.value).replace(/[,\s₹]/g,''));
   if(isFinite(n)&&n>=0){state.settings.budget=n;touchSettings();}
 });
+function bindNum(id,key,min,max,int){
+  $(id).addEventListener('input',function(ev){
+    var raw=String(ev.target.value).replace(/[,\s\u20B9]/g,'');
+    if(raw===''&&key==='pay'){state.settings.pay=0;}
+    else{var n=parseFloat(raw);if(!isFinite(n)||n<min||n>max)return;state.settings[key]=int?Math.round(n):n;}
+    touchSettings();updateRateNote();renderToday();renderInsightsIfOpen();updateWorkHint();
+  });
+}
+function renderInsightsIfOpen(){if(!$('screenInsights').hidden)renderInsights();}
+bindNum('payInput','pay',0,9999999,false);bindNum('hoursInput','hours',1,16,false);bindNum('daysInput','days',1,31,true);
 $('addItem').addEventListener('click',function(){
   state.settings.items.push({id:newId(),name:'New item',group:'Other',shared:false,people:2});
   touchSettings();renderSettings();renderChips();
