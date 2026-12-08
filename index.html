@@ -337,6 +337,7 @@ button.stat:active{filter:brightness(.95)}
 .impdot{color:var(--warn,#b45309);font-size:12px;font-weight:600;margin-left:8px}
 .workhint{color:var(--accent)}
 .mood{display:grid;gap:8px;margin-bottom:12px}.moodtop{display:flex;align-items:center;gap:10px}.moodemo{font-size:30px;line-height:1}.moodtop strong{flex:1}.moodx{background:none;border:0;color:var(--muted);font-size:24px;line-height:1;min-width:44px;min-height:44px;cursor:pointer}.mood .btn{justify-self:start;text-decoration:none}
+.songlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.songlist li{display:flex;align-items:center;justify-content:space-between;gap:10px}.songgo{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 12px;color:var(--accent);font-weight:600;text-decoration:none}
 </style>
 </head>
 <body>
@@ -478,6 +479,15 @@ button.stat:active{filter:brightness(.95)}
             <div class="field"><label for="hoursInput">Work hours a day</label><input id="hoursInput" type="text" inputmode="decimal" autocomplete="off"></div>
             <div class="field"><label for="daysInput">Work days a month</label><input id="daysInput" type="text" inputmode="numeric" autocomplete="off"></div>
             <p class="hint" id="rateNote"></p>
+          </div>
+        </details>
+        <details class="fold">
+          <summary>Songs for a rough day</summary>
+          <div class="fold-body">
+            <p class="hint">Up to 3 songs, one per box, like "Song name - Artist". They show on the mood card and each has a Listen button. Leave all empty to use the built-in picks. These stay on this phone.</p>
+            <div class="field"><label for="song0">Song 1</label><input id="song0" type="text" maxlength="80" autocomplete="off"></div>
+            <div class="field"><label for="song1">Song 2</label><input id="song1" type="text" maxlength="80" autocomplete="off"></div>
+            <div class="field"><label for="song2">Song 3</label><input id="song2" type="text" maxlength="80" autocomplete="off"></div>
           </div>
         </details>
         <details class="fold">
@@ -1023,7 +1033,7 @@ function mergeDocs(cur,inc){
 
 var DEFAULTS={
   budget:10500,
-  pay:0,hours:8,days:26,
+  pay:0,hours:8,days:26,songs:[],
   groupBudgets:{},
   recurring:[],
   items:[
@@ -1112,6 +1122,7 @@ function normSettings(s){
   if(typeof s.budget==='number'&&s.budget>=0)out.budget=s.budget;
   if(typeof s.pay==='number'&&s.pay>=0&&s.pay<1e7)out.pay=s.pay;
   if(typeof s.hours==='number'&&s.hours>=1&&s.hours<=16)out.hours=s.hours;
+  if(Array.isArray(s.songs))out.songs=s.songs.filter(function(x){return typeof x==='string'&&x.trim();}).map(function(x){return x.trim().slice(0,80);}).slice(0,3);
   if(typeof s.days==='number'&&s.days>=1&&s.days<=31)out.days=Math.round(s.days);
   if(Array.isArray(s.items)){
     out.items=s.items.filter(function(i){return i&&i.id&&typeof i.name==='string';}).map(function(i){
@@ -1455,6 +1466,7 @@ function updateRateNote(){
 function renderSettings(){
   $('budgetInput').value=String(state.settings.budget);
   $('payInput').value=state.settings.pay>0?String(state.settings.pay):'';$('hoursInput').value=String(state.settings.hours);$('daysInput').value=String(state.settings.days);updateRateNote();
+  for(var si=0;si<3;si++)$('song'+si).value=state.settings.songs[si]||'';
   updateBackupInfo();
   var box=$('itemRows');box.replaceChildren();
   state.settings.items.forEach(function(it){box.append(itemRow(it));});
@@ -1490,10 +1502,10 @@ function itemRow(it){
 }
 var MOODS=[
   {date:'2026-12-08',emoji:'\uD83D\uDE22',text:'Rajat is sad today.',
-   sub:'Rough days pass. Here is something gentle to put on:',
-   song:'Kun Faya Kun',by:'A. R. Rahman, Mohit Chauhan',
-   alt:'Or try Here Comes the Sun by The Beatles.'}
+   sub:'Rough days pass. Here are three songs to put on:'}
 ];
+var SONG_DEFAULTS=['Kun Faya Kun - A. R. Rahman, Mohit Chauhan','Here Comes the Sun - The Beatles','Agar Tum Saath Ho - Alka Yagnik, Arijit Singh'];
+function songsNow(){return (state.settings&&state.settings.songs&&state.settings.songs.length)?state.settings.songs:SONG_DEFAULTS;}
 function renderMood(){
   var box=$('moodCard'),t=todayISO(),m=null;
   MOODS.forEach(function(x){if(x.date===t)m=x;});
@@ -1504,9 +1516,10 @@ function renderMood(){
     h('div',{class:'moodtop'},h('span',{class:'moodemo','aria-hidden':'true',text:m.emoji}),h('strong',{text:m.text}),
       h('button',{type:'button',class:'moodx','aria-label':'Dismiss',text:'\u00D7',onclick:function(){try{localStorage.setItem('daily-spend-log:mood',t);}catch(e){}box.hidden=true;}})),
     h('p',{class:'small muted',text:m.sub}),
-    h('p',null,h('strong',{text:'\u266B '+m.song}),' \u00B7 '+m.by),
-    h('p',{class:'small muted',text:m.alt}),
-    h('a',{class:'btn ghost',target:'_blank',rel:'noopener noreferrer',href:'https://www.youtube.com/results?search_query='+encodeURIComponent(m.song+' '+m.by)},'Listen on YouTube'));
+    h('ul',{class:'songlist'},songsNow().map(function(sg){
+      return h('li',null,h('span',{text:'\u266B '+sg}),
+        h('a',{class:'songgo',target:'_blank',rel:'noopener noreferrer','aria-label':'Listen to '+sg+' on YouTube',href:'https://www.youtube.com/results?search_query='+encodeURIComponent(sg)},'Listen'));
+    })));
   box.hidden=false;
 }
 function renderAll(){
@@ -1524,7 +1537,7 @@ function touchSettings(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(function(){
     state.dirty=false;
-    var payload={budget:state.settings.budget,pay:state.settings.pay,hours:state.settings.hours,days:state.settings.days,items:JSON.parse(JSON.stringify(state.settings.items)),groupBudgets:JSON.parse(JSON.stringify(state.settings.groupBudgets)),recurring:JSON.parse(JSON.stringify(state.settings.recurring))};
+    var payload={budget:state.settings.budget,pay:state.settings.pay,hours:state.settings.hours,days:state.settings.days,songs:state.settings.songs.slice(),items:JSON.parse(JSON.stringify(state.settings.items)),groupBudgets:JSON.parse(JSON.stringify(state.settings.groupBudgets)),recurring:JSON.parse(JSON.stringify(state.settings.recurring))};
     enqueue(function(){return store.set('settings',payload);});
   },500);
   renderSummary();renderQuick();
@@ -2280,6 +2293,13 @@ $('budgetInput').addEventListener('input',function(ev){
   var n=parseFloat(String(ev.target.value).replace(/[,\s₹]/g,''));
   if(isFinite(n)&&n>=0){state.settings.budget=n;touchSettings();}
 });
+function bindSongs(){
+  [0,1,2].forEach(function(i){$('song'+i).addEventListener('input',function(){
+    state.settings.songs=[0,1,2].map(function(k){return $('song'+k).value.trim().slice(0,80);}).filter(Boolean);
+    touchSettings();renderMood();
+  });});
+}
+bindSongs();
 function bindNum(id,key,min,max,int){
   $(id).addEventListener('input',function(ev){
     var raw=String(ev.target.value).replace(/[,\s\u20B9]/g,'');
