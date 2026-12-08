@@ -336,6 +336,7 @@ button.stat:active{filter:brightness(.95)}
 .row .tm{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px;white-space:nowrap}
 .impdot{color:var(--warn,#b45309);font-size:12px;font-weight:600;margin-left:8px}
 .workhint{color:var(--accent)}
+.mood{display:grid;gap:8px;margin-bottom:12px}.moodtop{display:flex;align-items:center;gap:10px}.moodemo{font-size:30px;line-height:1}.moodtop strong{flex:1}.moodx{background:none;border:0;color:var(--muted);font-size:24px;line-height:1;min-width:44px;min-height:44px;cursor:pointer}.mood .btn{justify-self:start;text-decoration:none}
 </style>
 </head>
 <body>
@@ -354,6 +355,7 @@ button.stat:active{filter:brightness(.95)}
     <section class="screen" id="screenToday" aria-label="Today">
       <div class="notice" id="notice" role="status" hidden></div>
       <div class="nudge" id="nudge" role="status" hidden></div>
+      <div class="card mood" id="moodCard" role="status" hidden></div>
 
       <section class="card summary" aria-label="Spending summary">
         <div id="todayBlock" hidden>
@@ -1486,8 +1488,29 @@ function itemRow(it){
     }},'Remove')
   );
 }
+var MOODS=[
+  {date:'2026-12-08',emoji:'\uD83D\uDE22',text:'Rajat is sad today.',
+   sub:'Rough days pass. Here is something gentle to put on:',
+   song:'Kun Faya Kun',by:'A. R. Rahman, Mohit Chauhan',
+   alt:'Or try Here Comes the Sun by The Beatles.'}
+];
+function renderMood(){
+  var box=$('moodCard'),t=todayISO(),m=null;
+  MOODS.forEach(function(x){if(x.date===t)m=x;});
+  var dismissed=false;
+  try{dismissed=localStorage.getItem('daily-spend-log:mood')===t;}catch(e){}
+  if(!m||dismissed){box.hidden=true;return;}
+  box.replaceChildren(
+    h('div',{class:'moodtop'},h('span',{class:'moodemo','aria-hidden':'true',text:m.emoji}),h('strong',{text:m.text}),
+      h('button',{type:'button',class:'moodx','aria-label':'Dismiss',text:'\u00D7',onclick:function(){try{localStorage.setItem('daily-spend-log:mood',t);}catch(e){}box.hidden=true;}})),
+    h('p',{class:'small muted',text:m.sub}),
+    h('p',null,h('strong',{text:'\u266B '+m.song}),' \u00B7 '+m.by),
+    h('p',{class:'small muted',text:m.alt}),
+    h('a',{class:'btn ghost',target:'_blank',rel:'noopener noreferrer',href:'https://www.youtube.com/results?search_query='+encodeURIComponent(m.song+' '+m.by)},'Listen on YouTube'));
+  box.hidden=false;
+}
 function renderAll(){
-  renderNotice();renderNudge();renderTop();renderSummary();renderStreak();renderBalance();syncChips();renderQuick();renderToday();
+  renderMood();renderNotice();renderNudge();renderTop();renderSummary();renderStreak();renderBalance();syncChips();renderQuick();renderToday();
   renderLog();renderChips();renderForm();
   if(state.screen==='insights')renderInsights();
   if(state.tab==='text')renderText();
